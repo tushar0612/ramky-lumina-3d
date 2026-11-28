@@ -1157,7 +1157,7 @@ const cB = new THREE.Color();
 /* ======================================================================
    13th floor of 14: city skyline outside, ground ~126 ft below, outlines of floors 12 and 14
    ====================================================================== */
-const FLOOR_H = 10.5, GROUND_Y = -12 * FLOOR_H;
+const FLOOR_H = H + 0.8, GROUND_Y = -12 * FLOOR_H - 0.8;
 const cityG = new THREE.Group(); scene.add(cityG);
 function winTex(night) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
@@ -1177,14 +1177,17 @@ const cityMats = [];
   const ground = new THREE.Mesh(new THREE.CircleGeometry(430, 48), gm);
   ground.rotation.x = -Math.PI / 2; ground.position.set(CX, GROUND_Y, CZ); cityG.add(ground);
   cityMats.push({ m: gm, day: 0xb9c7a8, eve: 0x1d2433, ground: true });
-  // the tower itself: the flat sits on 12 floors of building that reach the ground
-  for (const r of SLAB_PIECES) {
-    const w = r.x1 - r.x0, d = r.z1 - r.z0, h = -0.8 - GROUND_Y;
-    const tm = new THREE.MeshBasicMaterial({ map: cityDay, color: 0xd9d4ca, toneMapped: false });
-    const geo = new THREE.BoxGeometry(w, h, d);
-    const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * Math.max(w, d) / 20, uv.getY(k) * h / 21);
-    const b = new THREE.Mesh(geo, tm); b.position.set((r.x0 + r.x1) / 2, GROUND_Y + h / 2, (r.z0 + r.z1) / 2); cityG.add(b);
-    cityMats.push({ m: tm, day: 0xd9d4ca, eve: 0x9aa3bd });
+  // the tower itself: the 12 floors below look just like this one (same walls, windows, balconies) – instanced, so it costs almost nothing
+  if (THREE.InstancedMesh) {
+    structure.updateMatrixWorld(true);
+    const tmp = new THREE.Matrix4(), off = new THREE.Matrix4();
+    structure.traverse(m => {
+      if (!m.isMesh) return;
+      const im = new THREE.InstancedMesh(m.geometry, m.material, 12);
+      for (let k = 0; k < 12; k++) { off.makeTranslation(0, -FLOOR_H * (k + 1), 0); tmp.multiplyMatrices(off, m.matrixWorld); im.setMatrixAt(k, tmp); }
+      im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false;
+      cityG.add(im);
+    });
   }
   let r = 12345; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 70; i++) {
