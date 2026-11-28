@@ -1212,7 +1212,8 @@ const cityMats = [];
     g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8ea6bd'; g.fillRect(22, 30, 84, 62);
     g.fillStyle = '#d8d2c4'; g.fillRect(62, 30, 4, 62); g.fillStyle = '#c9c2b2'; g.fillRect(0, 118, 128, 10); }
   const fTex = new THREE.CanvasTexture(fc); fTex.wrapS = fTex.wrapT = THREE.RepeatWrapping; fTex.colorSpace = THREE.SRGBColorSpace; fTex.anisotropy = 4;
-  const facM = new THREE.MeshStandardMaterial({ map: fTex, roughness: 0.85 }), roofM = new THREE.MeshStandardMaterial({ color: 0xe4dfd3, roughness: 0.9 });
+  const facM = new THREE.MeshBasicMaterial({ map: fTex, color: 0xdcd8ce, toneMapped: false }), roofM = new THREE.MeshBasicMaterial({ color: 0xe4e0d6, toneMapped: false });
+  cityMats.push({ m: facM, day: 0xdcd8ce, eve: 0x5d6380, fixed: true }, { m: roofM, day: 0xe4e0d6, eve: 0x666c88, fixed: true });
   const T18VARS = [cityG, VARS.B, VARS.C, VARS.D];
   const block = (parents, x0, z0, x1, z1) => {
     const w = x1 - x0, d = z1 - z0, geo = new THREE.BoxGeometry(w, H + 0.8, d);
@@ -1242,7 +1243,7 @@ const cityMats = [];
 }
 function cityTOD(s) {
   for (const o of cityMats) o.m.color.setHex(o.day).lerp(cB.setHex(o.eve), s);
-  for (const o of cityMats) if (!o.ground) o.m.map = s > 0.5 ? cityNight : cityDay;
+  for (const o of cityMats) if (!o.ground && !o.fixed) o.m.map = s > 0.5 ? cityNight : cityDay;
 }
 { const L = document.getElementById('lift'); for (let i = 1; i <= 14; i++) { const e = document.createElement('i'); if (i === 13) e.className = 'me'; L.appendChild(e); } }
 
