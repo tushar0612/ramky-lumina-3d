@@ -191,7 +191,7 @@ const CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2;
 const hemi = new THREE.HemisphereLight(0xdfeaff, 0xcdb48f, 1.5);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe3b8, 3.4);
-sun.position.set(CX - 46, 58, CZ - 50);
+sun.position.set(CX - 14.8, 58, CZ - 66.3);   // south-south-east: the sheet's north arrow leans ~30° (see TILT)
 sun.target.position.set(CX, 0, CZ);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -1115,8 +1115,9 @@ makeLabel('PHE', '', 1.4, 1.0, (DUCT2.x0 + DUCT2.x1) / 2, (DUCT2.z0 + DUCT2.z1) 
 makeLabel('PHE', '', 2.4, 1.0, (DUCT3.x0 + DUCT3.x1) / 2, (DUCT3.z0 + DUCT3.z1) / 2, { y: H + 0.08, color: '#ffffff' });
 makeLabel('half wall, open above', '', 5.4, 0.9, 22.0, UTL.z0 + 0.7, { y: 0.1, color: '#3b7a5a' });
 const side = (t, cx, cz) => makeLabel(t, '', 10, 2.2, cx, cz, { y: 0.03, color: '#52606d' });
-side('SOUTH', CX, Z0 - 4.2);  side('NORTH', CX, Z1 + 4.2);
-side('EAST', X0 - 7.2, CZ);   side('WEST', X1 + 7.2, CZ);
+{ const nx = -0.5, nz = 0.866, ex = -0.866, ez = -0.5, dN = 30.6, dE = 36.9;   // true compass: the sheet's north arrow leans ~30° to the right
+  side('NORTH', CX + nx * dN, CZ + nz * dN);  side('SOUTH', CX - nx * dN, CZ - nz * dN);
+  side('EAST', CX + ex * dE, CZ + ez * dE);   side('WEST', CX - ex * dE, CZ - ez * dE); }
 
 /* ======================================================================
    Light: warm daylight through the windows (day) · warm lamps (evening)
@@ -1613,7 +1614,7 @@ window.addEventListener('resize', resize);
 
 const arrow = $('arrow'), v0 = new THREE.Vector3(), v1 = new THREE.Vector3();
 function updateCompass() {
-  v0.set(CX, 0, CZ).project(camera); v1.set(CX, 0, CZ + 10).project(camera);
+  v0.set(CX, 0, CZ).project(camera); v1.set(CX - 5, 0, CZ + 8.66).project(camera);   // true north = +z turned 30° towards east (-x)
   const dx = v1.x - v0.x, dy = -(v1.y - v0.y);
   arrow.style.transform = 'rotate(' + (Math.atan2(dx, -dy) * 180 / Math.PI) + 'deg)';
 }
