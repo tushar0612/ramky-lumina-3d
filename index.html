@@ -1210,8 +1210,7 @@ const cityMats = [];
   for (const [g, mat] of unitGeos) mkInst(cityG, g, mat, ksLow);                       // below our flat
   // 2) Type-18 flats + central core as solid blocks with window bands
   const fc = document.createElement('canvas'); fc.width = fc.height = 128; { const g = fc.getContext('2d');
-    g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8ea6bd'; g.fillRect(22, 30, 84, 62);
-    g.fillStyle = '#d8d2c4'; g.fillRect(62, 30, 4, 62); g.fillStyle = '#c9c2b2'; g.fillRect(0, 118, 128, 10); }
+    g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#d3cdbd'; g.fillRect(0, 118, 128, 10); }
   const fTex = new THREE.CanvasTexture(fc); fTex.wrapS = fTex.wrapT = THREE.RepeatWrapping; fTex.colorSpace = THREE.SRGBColorSpace; fTex.anisotropy = 4;
   const facM = new THREE.MeshBasicMaterial({ map: fTex, color: 0xdcd8ce, toneMapped: false }), roofM = new THREE.MeshBasicMaterial({ color: 0xe4e0d6, toneMapped: false });
   cityMats.push({ m: facM, day: 0xdcd8ce, eve: 0x5d6380, fixed: true }, { m: roofM, day: 0xe4e0d6, eve: 0x666c88, fixed: true });
@@ -1245,12 +1244,22 @@ const cityMats = [];
       }
     }
   };
-  balcony(PX(645), PZ(90), PX(735), PZ(135), ['z0', 'x0', 'x1']);                       // Balcony 7'5" x 4'7"
-  balcony(PX(735), PZ(140), PX(825), PZ(185), ['z0']);                                  // Balcony 9'1" x 4'11"
-  [[590, 135, 735, 515], [735, 185, 825, 515], [825, 85, 915, 310], [850, 300, 985, 520], [565, 300, 590, 355]].forEach(([a, b2, c, d]) => {
-    const x0 = PX(a), z0 = PZ(b2), x1 = PX(c), z1 = PZ(d);
-    block([cityG, VARS.B, VARS.C, VARS.D], x0, z0, x1, z1);          // Type 18 top-left + its mirror images (the 4 corners)
+  balcony(PX(651), PZ(87), PX(731), PZ(135), ['z0', 'x0', 'x1']);                       // Balcony 7'5" x 4'7"
+  balcony(PX(732), PZ(137), PX(830), PZ(190), ['z0']);                                  // Balcony 9'1" x 4'11"
+  // Type-18 footprint, read from the plan: bedroom 2 / master | dining / living | kitchen + utility | bedroom 1 / foyer / toilet, plus the PHE bump
+  [[595, 137, 735, 512], [735, 190, 832, 512], [832, 86, 927, 320], [832, 320, 990, 512], [570, 300, 595, 355]].forEach(([a, b2, c, d]) => {
+    block([cityG, VARS.B, VARS.C, VARS.D], PX(a), PZ(b2), PX(c), PZ(d));              // Type 18 top-left + its mirror images (the 4 corners)
   });
+  // the only windows the plan draws on the outside of a Type-18 flat (the rest are balcony doors, shared walls or shafts)
+  const winM = new THREE.MeshBasicMaterial({ color: 0x8ea6bd, toneMapped: false }); cityMats.push({ m: winM, day: 0x8ea6bd, eve: 0x3d4a66, fixed: true });
+  const win = (axis, at, a0, a1, sill, head, out) => {                                  // axis 'x': window in a wall at plan-x `at`, spanning plan-y a0..a1
+    const t = 0.25, lo = Math.min(PX(a0), PX(a1)), hi = Math.max(PX(a0), PX(a1));
+    const g = axis === 'x' ? new THREE.BoxGeometry(t, head - sill, Math.abs(PZ(a1) - PZ(a0))).translate(PX(at) + out * t / 2, (sill + head) / 2, (PZ(a0) + PZ(a1)) / 2)
+                           : new THREE.BoxGeometry(hi - lo, head - sill, t).translate((lo + hi) / 2, (sill + head) / 2, PZ(at) + out * t / 2);
+    for (const p of [cityG, VARS.B, VARS.C, VARS.D]) mkInst(p, g, winM, ksAll);
+  };
+  win('x', 595, 383, 437, 2.5, 7, -1);      // master bedroom window (west wall)
+  win('x', 927, 263, 283, 4, 6.5, 1);       // small toilet window (kitchen-side wall)
   block([cityG], PX(658), PZ(515), 2 * AXX - PX(658), 2 * AXZ - PZ(515));           // core: lifts, stairs, lobby
   }
   let r = 12345; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
