@@ -421,10 +421,12 @@ function shaft(r) {
    Base slab ("dollhouse" plinth) and floors
    ====================================================================== */
 // Slab sits only under the flat itself (rooms + walls + shafts) and the landing in front of the main door
+const SLAB_PIECES = [];
 {
   const pieces = [BR2, BR1, MBR, KIT, UTL, BR2T, MT, BR1T, FOY, LIV, COR, BAL, MBAL, PS1, PHE1, DUCT2, DUCT3, ...RWP]
     .map(r => ({ x0: r.x0 - T, x1: r.x1 + T, z0: r.z0 - T, z1: r.z1 + T }));
   pieces.push({ x0: FOY.x1 + T, x1: X1, z0: FOY.z0, z1: Z1 });          // landing outside the main door
+  SLAB_PIECES.push(...pieces);
   for (const r of pieces) {
     box(r.x0, r.x1, r.z0, r.z1, -0.8, -0.0, M.plinth, structure, false);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0), M.slab);
@@ -1175,6 +1177,15 @@ const cityMats = [];
   const ground = new THREE.Mesh(new THREE.CircleGeometry(430, 48), gm);
   ground.rotation.x = -Math.PI / 2; ground.position.set(CX, GROUND_Y, CZ); cityG.add(ground);
   cityMats.push({ m: gm, day: 0xb9c7a8, eve: 0x1d2433, ground: true });
+  // the tower itself: the flat sits on 12 floors of building that reach the ground
+  for (const r of SLAB_PIECES) {
+    const w = r.x1 - r.x0, d = r.z1 - r.z0, h = -0.8 - GROUND_Y;
+    const tm = new THREE.MeshBasicMaterial({ map: cityDay, color: 0xd9d4ca, toneMapped: false });
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * Math.max(w, d) / 20, uv.getY(k) * h / 21);
+    const b = new THREE.Mesh(geo, tm); b.position.set((r.x0 + r.x1) / 2, GROUND_Y + h / 2, (r.z0 + r.z1) / 2); cityG.add(b);
+    cityMats.push({ m: tm, day: 0xd9d4ca, eve: 0x9aa3bd });
+  }
   let r = 12345; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 70; i++) {
     const a = rnd() * Math.PI * 2, d = 120 + Math.pow(rnd(), 0.8) * 250;
