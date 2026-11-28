@@ -1207,14 +1207,6 @@ const cityMats = [];
   const unitGeos = [];
   for (const [mat, list] of byMat) { let mg = null; try { mg = mergeGeometries(list, false); } catch (e) { mg = null; } unitGeos.push(...(mg ? [[mg, mat]] : list.map(g => [g, mat]))); }
   for (const [g, mat] of unitGeos) mkInst(cityG, g, mat, ksLow);                       // below our flat
-  for (const key of ['B', 'C', 'D']) {                                                 // the other three Type-19 flats (same floor + below)
-    for (const [g, mat] of unitGeos) mkInst(VARS[key], g, mat, ksAll);
-    const capM = new THREE.MeshStandardMaterial({ color: 0xe4dfd3, roughness: 0.9 });
-    for (const q of SLAB_PIECES) {                                                     // roofs on the neighbouring flats of our floor
-      const cp = new THREE.Mesh(new THREE.BoxGeometry(q.x1 - q.x0, 0.3, q.z1 - q.z0), capM);
-      cp.position.set((q.x0 + q.x1) / 2, H + 0.15, (q.z0 + q.z1) / 2); VARS[key].add(cp);
-    }
-  }
   // 2) Type-18 flats + central core as solid blocks with window bands
   const fc = document.createElement('canvas'); fc.width = fc.height = 128; { const g = fc.getContext('2d');
     g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8ea6bd'; g.fillRect(22, 30, 84, 62);
@@ -1228,6 +1220,8 @@ const cityMats = [];
     geo.translate((x0 + x1) / 2, 4.1, (z0 + z1) / 2);
     for (const p of parents) mkInst(p, geo, [facM, facM, roofM, roofM, facM, facM], ksAll);
   };
+  // the other three Type-19 flats: simple blocks of the same footprint (rooms only; balconies left open)
+  SLAB_PIECES.forEach((q, i) => { if (i === 11 || i === 12 || i === SLAB_PIECES.length - 1) return; block([VARS.B, VARS.C, VARS.D], q.x0, q.z0, q.x1, q.z1); });
   [[590, 135, 825, 515], [825, 85, 915, 310], [850, 300, 985, 520], [565, 300, 590, 355]].forEach(([a, b2, c, d]) => {
     const x0 = PX(a), z0 = PZ(b2), x1 = PX(c), z1 = PZ(d);
     block([cityG, VARS.B, VARS.C, VARS.D], x0, z0, x1, z1);          // Type 18 top-left + its mirror images (the 4 corners)
