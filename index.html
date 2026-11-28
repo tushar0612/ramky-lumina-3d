@@ -1273,6 +1273,7 @@ const cityMats = [];
     const halves = [cityG, VARS.D];
     rblock(halves, -90, -70, 150, 320, A);       // passenger lift + stair tower (service lift + stair tower = its 180 deg copy)
     rblock(halves, 150, -125, 330, 55, A);       // 1.5 m corridor from the top lobby to the right-hand foyers (and its copy: left foyers to the bottom lobby)
+    block([cityG, VARS.B, VARS.C, VARS.D], 49.0, 18.2, 59.0, 29.5);   // the landing in front of each main door opens into this vestibule, which joins the stair tower and the corridor
     rblock(halves, 0, -252, 190, 90, 0);         // lift lobby / shafts between the two top (and two bottom) Type-18 flats
   }
   }
