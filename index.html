@@ -1195,7 +1195,7 @@ const cityMats = [];
   };
   // 1) our own flat's walls/windows/balconies, merged per material (few draw calls), repeated on every floor
   structure.updateMatrixWorld(true);
-  const byMat = new Map(), balMap = new Map();
+  const byMat = new Map();
   structure.traverse(m => {
     if (!m.isMesh) return;
     const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld);
@@ -1204,15 +1204,9 @@ const cityMats = [];
     const gi = g.index ? g.toNonIndexed() : g;
     if (!byMat.has(m.material)) byMat.set(m.material, []);
     byMat.get(m.material).push(gi);
-    g.computeBoundingBox(); const bc = g.boundingBox.getCenter(new THREE.Vector3());          // pieces of our master balcony -> neighbour's balcony
-    if (bc.x > MBAL.x0 - 0.8 && bc.x < MBAL.x1 + 0.8 && bc.z > MBAL.z0 - 0.8 && bc.z < MBAL.z1 + 0.8 && g.boundingBox.max.y < H + 1) {
-      if (!balMap.has(m.material)) balMap.set(m.material, []);
-      balMap.get(m.material).push(gi);
-    }
   });
   const unitGeos = [];
   for (const [mat, list] of byMat) { let mg = null; try { mg = mergeGeometries(list, false); } catch (e) { mg = null; } unitGeos.push(...(mg ? [[mg, mat]] : list.map(g => [g, mat]))); }
-  for (const [mat, list] of balMap) { let mg = null; try { mg = mergeGeometries(list, false); } catch (e) { mg = null; } for (const g of (mg ? [mg] : list)) mkInst(VARS.B, g, mat, ksAll); }  // the next flat's master balcony, right beside ours
   for (const [g, mat] of unitGeos) mkInst(cityG, g, mat, ksLow);                       // below our flat
   // 2) Type-18 flats + central core as solid blocks with window bands
   const fc = document.createElement('canvas'); fc.width = fc.height = 128; { const g = fc.getContext('2d');
@@ -1228,9 +1222,32 @@ const cityMats = [];
     geo.translate((x0 + x1) / 2, 4.1, (z0 + z1) / 2);
     for (const p of parents) mkInst(p, geo, [facM, facM, roofM, roofM, facM, facM], ksAll);
   };
-  // the other three Type-19 flats: simple blocks of the same footprint (rooms only; balconies left open)
-  SLAB_PIECES.forEach((q, i) => { if (i === 11 || i === 12 || i === SLAB_PIECES.length - 1) return; block([VARS.B, VARS.C, VARS.D], q.x0, q.z0, q.x1, q.z1); });
-  [[590, 135, 825, 515], [825, 85, 915, 310], [850, 300, 985, 520], [565, 300, 590, 355]].forEach(([a, b2, c, d]) => {
+  // the other three Type-19 flats: exactly the same walls, windows and balconies as ours (mirror images), on our floor and every floor below
+  for (const key of ['B', 'C', 'D']) {
+    for (const [g, mat] of unitGeos) mkInst(VARS[key], g, mat, ksAll);
+    SLAB_PIECES.slice(0, 11).forEach(q => {                                              // roofs over the rooms of the neighbouring flats on our floor
+      const cp = new THREE.Mesh(new THREE.BoxGeometry(q.x1 - q.x0, 0.3, q.z1 - q.z0), roofM);
+      cp.position.set((q.x0 + q.x1) / 2, H + 0.15, (q.z0 + q.z1) / 2); VARS[key].add(cp);
+    });
+  }
+  // balconies of the Type-18 flats (floor slab + glass rail), as on the plan
+  const balM = new THREE.MeshBasicMaterial({ color: 0xc98a68, toneMapped: false });
+  const railM = new THREE.MeshBasicMaterial({ color: 0xbfe3f8, transparent: true, opacity: 0.4, toneMapped: false, depthWrite: false });
+  cityMats.push({ m: balM, day: 0xc98a68, eve: 0x4e4552, fixed: true }, { m: railM, day: 0xbfe3f8, eve: 0x56657c, fixed: true });
+  const balcony = (x0, z0, x1, z1, sides) => {
+    const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, fl = new THREE.BoxGeometry(w, 0.8, d).translate(cx, -0.4, cz);
+    for (const p of [cityG, VARS.B, VARS.C, VARS.D]) {
+      mkInst(p, fl, balM, ksAll);
+      for (const sd of sides) {
+        const rg = sd === 'z0' ? new THREE.BoxGeometry(w, 3.5, 0.2).translate(cx, 1.75, z0 + 0.1)
+          : sd === 'x0' ? new THREE.BoxGeometry(0.2, 3.5, d).translate(x0 + 0.1, 1.75, cz) : new THREE.BoxGeometry(0.2, 3.5, d).translate(x1 - 0.1, 1.75, cz);
+        mkInst(p, rg, railM, ksAll);
+      }
+    }
+  };
+  balcony(PX(645), PZ(90), PX(735), PZ(135), ['z0', 'x0', 'x1']);                       // Balcony 7'5" x 4'7"
+  balcony(PX(735), PZ(140), PX(825), PZ(185), ['z0']);                                  // Balcony 9'1" x 4'11"
+  [[590, 135, 735, 515], [735, 185, 825, 515], [825, 85, 915, 310], [850, 300, 985, 520], [565, 300, 590, 355]].forEach(([a, b2, c, d]) => {
     const x0 = PX(a), z0 = PZ(b2), x1 = PX(c), z1 = PZ(d);
     block([cityG, VARS.B, VARS.C, VARS.D], x0, z0, x1, z1);          // Type 18 top-left + its mirror images (the 4 corners)
   });
