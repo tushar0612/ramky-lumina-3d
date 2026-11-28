@@ -1260,7 +1260,21 @@ const cityMats = [];
   };
   win('x', 595, 383, 437, 2.5, 7, -1);      // master bedroom window (west wall)
   win('x', 927, 263, 283, 4, 6.5, 1);       // small toilet window (kitchen-side wall)
-  block([cityG], PX(658), PZ(515), 2 * AXX - PX(658), 2 * AXZ - PZ(515));           // core: lifts, stairs, lobby
+  // core, as on the plan: two lift+stair towers set at the building's ~30 deg tilt, two diagonal 1.5 m corridors and the foyer lobbies at the
+  // top/bottom; the four 'CUTOUT' areas between them and the flats stay OPEN (courtyard voids). Defined for one half, repeated by a 180 deg turn.
+  {
+    const S = 10.8, A = -Math.PI / 6;
+    const rblock = (parents, rx, ry, w, d, ang) => {                                  // rx, ry: centre in plan px from the tower centre
+      const W = w / S, D = d / S, geo = new THREE.BoxGeometry(W, H + 0.8, D);
+      const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) { const f = Math.floor(k / 4); if (f < 2) uv.setX(k, uv.getX(k) * D / 8); else if (f >= 4) uv.setX(k, uv.getX(k) * W / 8); }
+      geo.rotateY(ang); geo.translate(AXX + rx / S, 4.1, AXZ + ry / S);
+      for (const q of parents) mkInst(q, geo, [facM, facM, roofM, roofM, facM, facM], ksAll);
+    };
+    const halves = [cityG, VARS.D];
+    rblock(halves, -90, -70, 150, 320, A);       // passenger lift + stair tower (service lift + stair tower = its 180 deg copy)
+    rblock(halves, 150, -125, 330, 55, A);       // 1.5 m corridor from the top lobby to the right-hand foyers (and its copy: left foyers to the bottom lobby)
+    rblock(halves, 0, -252, 190, 90, 0);         // lift lobby / shafts between the two top (and two bottom) Type-18 flats
+  }
   }
   let r = 12345; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 70; i++) {
