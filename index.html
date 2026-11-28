@@ -115,6 +115,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ======================================================================
    UNITS: feet.  Plan coordinates: x = to the right on the builder's sheet,
@@ -176,7 +177,7 @@ const MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdbe6f2);
-const camera = new THREE.PerspectiveCamera(38, 1, 0.3, 600);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.3, 1600);
 { // soft studio-style reflections (computed once) so glass, steel, tiles and varnish pick up believable highlights
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
 }
@@ -1174,30 +1175,74 @@ const cityDay = winTex(false), cityNight = winTex(true);
 const cityMats = [];
 {
   const gm = new THREE.MeshBasicMaterial({ color: 0xb9c7a8, toneMapped: false });
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(430, 48), gm);
-  ground.rotation.x = -Math.PI / 2; ground.position.set(CX, GROUND_Y, CZ); cityG.add(ground);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 48), gm);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(78.94, GROUND_Y, 24.09); cityG.add(ground);
   cityMats.push({ m: gm, day: 0xb9c7a8, eve: 0x1d2433, ground: true });
-  // the tower itself: the 12 floors below look just like this one (same walls, windows, balconies) – instanced, so it costs almost nothing
   if (THREE.InstancedMesh) {
-    structure.updateMatrixWorld(true);
-    const tmp = new THREE.Matrix4(), off = new THREE.Matrix4();
-    structure.traverse(m => {
-      if (!m.isMesh) return;
-      const im = new THREE.InstancedMesh(m.geometry, m.material, 12);
-      for (let k = 0; k < 12; k++) { off.makeTranslation(0, -FLOOR_H * (k + 1), 0); tmp.multiplyMatrices(off, m.matrixWorld); im.setMatrixAt(k, tmp); }
-      im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false;
-      cityG.add(im);
-    });
+  /* ---- the whole of Tower F, as on the builder's floor plan: 8 flats round a central core on every floor.
+          Our flat is the "left-top" Type 19; the other three Type 19 flats are its mirror images, the four
+          Type 18 flats are simple blocks. 12 floors below + the neighbouring flats on our own floor. ---- */
+  const AXX = 78.94, AXZ = 24.09, TC = { x: AXX, z: AXZ };           // centre of the tower (mirror axes)
+  const PX = (px) => (px - 122) / 10.8 - 0.5, PZ = (py) => (py - 440) / 10.8 - 7.58;
+  const variant = (sx, sz) => { const g = new THREE.Group(); g.position.set(sx < 0 ? 2 * AXX : 0, 0, sz < 0 ? 2 * AXZ : 0); g.scale.set(sx, 1, sz); cityG.add(g); return g; };
+  const VARS = { B: variant(1, -1), C: variant(-1, 1), D: variant(-1, -1) };
+  const ksAll = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], ksLow = ksAll.slice(1);
+  const mkInst = (parent, geo, mat, ks) => {
+    const im = new THREE.InstancedMesh(geo, mat, ks.length), mm = new THREE.Matrix4();
+    ks.forEach((k, i) => { mm.makeTranslation(0, -FLOOR_H * k, 0); im.setMatrixAt(i, mm); });
+    im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; parent.add(im);
+  };
+  // 1) our own flat's walls/windows/balconies, merged per material (few draw calls), repeated on every floor
+  structure.updateMatrixWorld(true);
+  const byMat = new Map();
+  structure.traverse(m => {
+    if (!m.isMesh) return;
+    const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld);
+    for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') g.deleteAttribute(n);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    const gi = g.index ? g.toNonIndexed() : g;
+    if (!byMat.has(m.material)) byMat.set(m.material, []);
+    byMat.get(m.material).push(gi);
+  });
+  const unitGeos = [];
+  for (const [mat, list] of byMat) { let mg = null; try { mg = mergeGeometries(list, false); } catch (e) { mg = null; } unitGeos.push(...(mg ? [[mg, mat]] : list.map(g => [g, mat]))); }
+  for (const [g, mat] of unitGeos) mkInst(cityG, g, mat, ksLow);                       // below our flat
+  for (const key of ['B', 'C', 'D']) {                                                 // the other three Type-19 flats (same floor + below)
+    for (const [g, mat] of unitGeos) mkInst(VARS[key], g, mat, ksAll);
+    const capM = new THREE.MeshStandardMaterial({ color: 0xe4dfd3, roughness: 0.9 });
+    for (const q of SLAB_PIECES) {                                                     // roofs on the neighbouring flats of our floor
+      const cp = new THREE.Mesh(new THREE.BoxGeometry(q.x1 - q.x0, 0.3, q.z1 - q.z0), capM);
+      cp.position.set((q.x0 + q.x1) / 2, H + 0.15, (q.z0 + q.z1) / 2); VARS[key].add(cp);
+    }
+  }
+  // 2) Type-18 flats + central core as solid blocks with window bands
+  const fc = document.createElement('canvas'); fc.width = fc.height = 128; { const g = fc.getContext('2d');
+    g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8ea6bd'; g.fillRect(22, 30, 84, 62);
+    g.fillStyle = '#d8d2c4'; g.fillRect(62, 30, 4, 62); g.fillStyle = '#c9c2b2'; g.fillRect(0, 118, 128, 10); }
+  const fTex = new THREE.CanvasTexture(fc); fTex.wrapS = fTex.wrapT = THREE.RepeatWrapping; fTex.colorSpace = THREE.SRGBColorSpace; fTex.anisotropy = 4;
+  const facM = new THREE.MeshStandardMaterial({ map: fTex, roughness: 0.85 }), roofM = new THREE.MeshStandardMaterial({ color: 0xe4dfd3, roughness: 0.9 });
+  const T18VARS = [cityG, VARS.B, VARS.C, VARS.D];
+  const block = (parents, x0, z0, x1, z1) => {
+    const w = x1 - x0, d = z1 - z0, geo = new THREE.BoxGeometry(w, H + 0.8, d);
+    const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) { const f = Math.floor(k / 4); if (f < 2) uv.setX(k, uv.getX(k) * d / 8); else if (f >= 4) uv.setX(k, uv.getX(k) * w / 8); }
+    geo.translate((x0 + x1) / 2, 4.1, (z0 + z1) / 2);
+    for (const p of parents) mkInst(p, geo, [facM, facM, roofM, roofM, facM, facM], ksAll);
+  };
+  [[590, 135, 825, 515], [825, 85, 915, 310], [850, 300, 985, 520], [565, 300, 590, 355]].forEach(([a, b2, c, d]) => {
+    const x0 = PX(a), z0 = PZ(b2), x1 = PX(c), z1 = PZ(d);
+    block([cityG, VARS.B, VARS.C, VARS.D], x0, z0, x1, z1);          // Type 18 top-left + its mirror images (the 4 corners)
+  });
+  block([cityG], PX(658), PZ(515), 2 * AXX - PX(658), 2 * AXZ - PZ(515));           // core: lifts, stairs, lobby
   }
   let r = 12345; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 70; i++) {
-    const a = rnd() * Math.PI * 2, d = 120 + Math.pow(rnd(), 0.8) * 250;
+    const a = rnd() * Math.PI * 2, d = 150 + Math.pow(rnd(), 0.8) * 330;
     const w = 24 + rnd() * 34, dp = 24 + rnd() * 34, h = 50 + rnd() * rnd() * 230;
     const bm = new THREE.MeshBasicMaterial({ map: cityDay, color: new THREE.Color().setHSL(0.08 + rnd() * 0.1, 0.06, 0.82 + rnd() * 0.14), toneMapped: false });
     const geo = new THREE.BoxGeometry(w, h, dp);
     const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 40, uv.getY(k) * h / 80);
     const b = new THREE.Mesh(geo, bm);
-    b.position.set(CX + Math.cos(a) * d, GROUND_Y + h / 2, CZ + Math.sin(a) * d); b.rotation.y = rnd() * 0.5;
+    b.position.set(78.94 + Math.cos(a) * d * 1.15, GROUND_Y + h / 2, 24.09 + Math.sin(a) * d); b.rotation.y = rnd() * 0.5;
     cityG.add(b); cityMats.push({ m: bm, day: bm.color.getHex(), eve: 0x8a93b0 });
   }
 }
