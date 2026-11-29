@@ -1856,6 +1856,7 @@ function applyPhoto() {
     if (on) {
       m.map = photoTex(PHOTO.wood.map, w, h); m.bumpMap = null; m.normalMap = photoTex(PHOTO.wood.nor, w, h); m.normalScale.set(0.9, 0.9);
       m.roughnessMap = photoTex(PHOTO.wood.rough, w, h); m.roughness = 1; m.color.setHex(WOOD_TINT[curFloorKey] !== undefined ? WOOD_TINT[curFloorKey] : 0xffffff);
+      if (curFloorKey === 'orig' || curFloorKey === 'ash') m.color.setRGB(1.4, 1.32, 1.2); else if (curFloorKey === 'honey') m.color.setRGB(1.4, 1.2, 0.9);
     } else { m.normalMap = null; m.roughnessMap = null; m.roughness = 0.42; m.color.setHex(0xffffff); m.map = m.bumpMap = f.cache[curFloorKey]; }
     m.needsUpdate = true;
   }
