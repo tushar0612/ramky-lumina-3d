@@ -94,6 +94,7 @@
   <label><input type="checkbox" id="tPhoto" checked> Photo floor textures</label>
   <label><input type="checkbox" id="tKen" checked> Realistic furniture models</label>
   <label><input type="checkbox" id="tAO"> Soft corner shadows (slower)</label>
+  <button id="bRender" style="margin-top:6px">Render photo-style still (slow)</button>
   <div class="grp">Show</div>
   <label><input type="checkbox" id="tLabels" checked> Room labels &amp; sizes</label>
   <label><input type="checkbox" id="tFurn" checked> Furniture &amp; details</label>
@@ -119,7 +120,10 @@
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.4/src/index.js",
+  "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/src/index.js"
 } }
 </script>
 
@@ -1999,9 +2003,34 @@ function tick(now) {
   else if (mode === 'tour') updateTour(now, dt);
   else updateInside(dt);
   updateCompass();
-  if (post) post.composer.render(); else renderer.render(scene, camera);
+  if (pt.active) {
+    try {
+      const k = ptKey(); if (k !== pt.lastKey) { pt.lastKey = k; pt.tracer.updateCamera(); }
+      pt.tracer.renderSample(); bRender.textContent = 'Stop render · ' + Math.floor(pt.tracer.samples) + ' samples';
+    } catch (e) { console.warn('path tracer stopped', e); pt.active = false; bRender.textContent = PT_LABEL; }
+  } else if (post) post.composer.render(); else renderer.render(scene, camera);
   if (pendingStyle) { const id = pendingStyle; pendingStyle = null; crossfade(() => applyStyle(id)); showStyleName(STYLE[id].name); }
 }
+
+/* ---- Path-traced render (optional, GPU, loaded only on click) ------------ */
+const pt = { active: false, tracer: null, busy: false, lastKey: '' };
+const bRender = $('bRender'), PT_LABEL = 'Render photo-style still (slow)';
+function ptKey() { camera.updateMatrixWorld(); return camera.matrixWorld.elements.join(',') + camera.fov + camera.aspect; }
+async function ptToggle() {
+  if (pt.busy) return;
+  if (pt.active) { pt.active = false; bRender.textContent = PT_LABEL; return; }
+  pt.busy = true; bRender.textContent = 'Loading path tracer…';
+  try {
+    const mod = await import('three-gpu-pathtracer');
+    if (!pt.tracer) { pt.tracer = new mod.WebGLPathTracer(renderer); pt.tracer.tiles.set(2, 2); pt.tracer.bounces = 4; }
+    bRender.textContent = 'Preparing scene…'; camera.updateMatrixWorld();
+    if (pt.tracer.setSceneAsync) await pt.tracer.setSceneAsync(scene, camera, { onProgress: v => { bRender.textContent = 'Preparing scene… ' + Math.round(v * 100) + '%'; } });
+    else pt.tracer.setScene(scene, camera);
+    pt.active = true; pt.lastKey = ptKey();
+  } catch (e) { console.warn('path tracer failed', e); pt.active = false; bRender.textContent = 'Path tracer failed on this device'; }
+  pt.busy = false;
+}
+bRender.onclick = ptToggle;
 
 /* ---- Go ----------------------------------------------------------------- */
 resize();
