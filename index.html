@@ -90,6 +90,9 @@
     <input type="range" id="sunHour" min="5" max="19" step="0.05" value="11" aria-label="Time of day">
     <div class="hint" id="sunInfo"></div>
   </div>
+  <div class="grp">Realism</div>
+  <label><input type="checkbox" id="tPhoto" checked> Photo floor textures</label>
+  <label><input type="checkbox" id="tAO"> Soft corner shadows (slower)</label>
   <div class="grp">Show</div>
   <label><input type="checkbox" id="tLabels" checked> Room labels &amp; sizes</label>
   <label><input type="checkbox" id="tFurn" checked> Furniture &amp; details</label>
@@ -420,6 +423,7 @@ function floor(r, mat) {
   m.position.set((r.x0 + r.x1) / 2, 0.02, (r.z0 + r.z1) / 2);
   m.receiveShadow = true;
   structure.add(m);
+  return m;
 }
 
 function shaft(r) {
@@ -455,8 +459,8 @@ function oakFloor(r) {
   floor(r, fm);
 }
 oakFloor(BR2); oakFloor(BR1); oakFloor(MBR); oakFloor(COR); oakFloor(LIV);
-floor(KIT, M.tile);   floor(UTL, M.tile);
-floor(BR2T, M.tileDark); floor(MT, M.tileDark); floor(BR1T, M.tileDark);
+const TILEF = [];                                    // tiled floors, so the photo tiles can be swapped in
+for (const [r, mt] of [[KIT, M.tile], [UTL, M.tile], [BR2T, M.tileDark], [MT, M.tileDark], [BR1T, M.tileDark]]) TILEF.push({ mesh: floor(r, mt), orig: mt, r });
 floor(BAL, M.terracotta); floor(MBAL, M.terracotta); floor(FOY, M.stone);
 floor(rect(LIV.x1, FOY.z0, T, FOY.d), M.stone);       // foyer floor runs straight into the living room (no wall between)
 oakFloor(rect(KIT.x1, COR.z0, T, COR.d));             // passage floor runs straight into the living room
@@ -680,7 +684,9 @@ const TEX = {};
 const tex = key => TEX[key] || (TEX[key] = key === 'floor_orig' ? oakBase : TEXMAKE[key]());
 const BASE = {};                                     // snapshot of the original look of every material
 for (const k in M) { const m = M[k]; if (m instanceof THREE.MeshStandardMaterial) BASE[k] = { c: m.color.getHex(), r: m.roughness, m: m.metalness, map: m.map || null }; }
+let curStyleId = 'orig', curFloorKey = 'orig';
 function applyMats(S) {
+  curStyleId = S.id; curFloorKey = S.floor;
   for (const k in BASE) {
     const m = M[k], b = BASE[k], p = S.mats[k] || {};
     m.color.setHex(p.c !== undefined ? p.c : b.c);
@@ -697,6 +703,7 @@ function applyMats(S) {
     }
     f.mat.map = f.mat.bumpMap = f.cache[key];
   }
+  try { applyPhoto(); } catch (e) { /* photo textures not initialised yet */ }
 }
 
 /* ======================================================================
@@ -1826,11 +1833,72 @@ $('bSun').onclick = () => {
 $('sunHour').oninput = () => { stopIntro(); updateSun(); };
 $('sunSeason').onchange = () => { rebuildArc(); updateSun(); };
 
+
+/* ---- Realism: photo floor textures (Poly Haven, CC0, loaded after the first frame) + optional ambient occlusion ---- */
+const PHOTO = { ready: false, wood: null, tile: null, clones: [] };
+const PH = 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/';
+const WOOD_TINT = { orig: 0xffffff, ash: 0xfff3e2, walnut: 0x8a6650, honey: 0xffdca8 };
+function loadPhoto() {
+  if (!THREE.TextureLoader) return;
+  const L = new THREE.TextureLoader(); L.setCrossOrigin('anonymous');
+  const get = (n, k, srgb) => new Promise(res => L.load(PH + n + '/' + n + '_' + k + '_1k.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = MAX_ANISO; if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, () => res(null)));
+  Promise.all(['diff', 'nor_gl', 'rough'].map((k, i) => get('laminate_floor_02', k, i === 0)).concat(['diff', 'nor_gl', 'rough'].map((k, i) => get('floor_tiles_06', k, i === 0)))).then(a => {
+    if (!a[0] || !a[3]) return;                                                   // offline / blocked: keep the drawn textures
+    PHOTO.wood = { map: a[0], nor: a[1], rough: a[2] }; PHOTO.tile = { map: a[3], nor: a[4], rough: a[5] }; PHOTO.ready = true; applyPhoto();
+  });
+}
+const photoTex = (t, rx, ry) => { if (!t) return null; const c = t.clone(); c.needsUpdate = true; c.repeat.set(rx, ry); return c; };
+function applyPhoto() {
+  if (!PHOTO.ready) return;
+  const on = $('tPhoto').checked;
+  for (const f of FLOORS) {
+    const m = f.mat, w = f.rx * 6 / 3.3, h = f.ry * 6 / 3.3;
+    if (on) {
+      m.map = photoTex(PHOTO.wood.map, w, h); m.bumpMap = null; m.normalMap = photoTex(PHOTO.wood.nor, w, h); m.normalScale.set(0.9, 0.9);
+      m.roughnessMap = photoTex(PHOTO.wood.rough, w, h); m.roughness = 1; m.color.setHex(WOOD_TINT[curFloorKey] !== undefined ? WOOD_TINT[curFloorKey] : 0xffffff);
+    } else { m.normalMap = null; m.roughnessMap = null; m.roughness = 0.42; m.color.setHex(0xffffff); m.map = m.bumpMap = f.cache[curFloorKey]; }
+    m.needsUpdate = true;
+  }
+  for (const t of TILEF) {
+    const w = (t.r.x1 - t.r.x0) / 2.6, h = (t.r.z1 - t.r.z0) / 2.6;
+    if (on && curStyleId !== 'lux') {
+      if (!t.photo) t.photo = new THREE.MeshStandardMaterial({ map: photoTex(PHOTO.tile.map, w, h), normalMap: photoTex(PHOTO.tile.nor, w, h), roughnessMap: photoTex(PHOTO.tile.rough, w, h), roughness: 1, metalness: 0, envMapIntensity: 0.5 });
+      t.photo.color.setHex(t.orig === M.tileDark ? 0xb9c4c8 : 0xffffff); t.mesh.material = t.photo;
+    } else t.mesh.material = t.orig;
+  }
+  renderer.shadowMap.needsUpdate = true;
+}
+$('tPhoto').onchange = applyPhoto;
+setTimeout(loadPhoto, 1200);
+
+let post = null, postLoading = false;
+async function setAO(on) {
+  if (!on) { post = null; return; }
+  if (postLoading) return; postLoading = true;
+  try {
+    const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { OutputPass }] = await Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/GTAOPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
+    const w = window.innerWidth, h = window.innerHeight, composer = new EffectComposer(renderer);
+    composer.setPixelRatio(dpr); composer.setSize(w, h);
+    composer.addPass(new RenderPass(scene, camera));
+    const ao = new GTAOPass(scene, camera, w * dpr, h * dpr);
+    ao.updateGtaoMaterial({ radius: 2.5, distanceExponent: 1.5, thickness: 2, scale: 1.2, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+    ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1, rings: 2, samples: 12 });
+    ao.blendIntensity = 0.9;
+    composer.addPass(ao); composer.addPass(new OutputPass());
+    if ($('tAO').checked) post = { composer };
+  } catch (e) { console.warn('AO unavailable', e); $('tAO').checked = false; }
+  postLoading = false;
+}
+$('tAO').onchange = () => setAO($('tAO').checked);
+
 /* ---- Resize + automatic resolution scaling to hold ~60 fps -------------- */
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (typeof post !== 'undefined' && post) { post.composer.setPixelRatio(dpr); post.composer.setSize(w, h); }
 }
 window.addEventListener('resize', resize);
 
@@ -1880,7 +1948,7 @@ function tick(now) {
   else if (mode === 'tour') updateTour(now, dt);
   else updateInside(dt);
   updateCompass();
-  renderer.render(scene, camera);
+  if (post) post.composer.render(); else renderer.render(scene, camera);
   if (pendingStyle) { const id = pendingStyle; pendingStyle = null; crossfade(() => applyStyle(id)); showStyleName(STYLE[id].name); }
 }
 
