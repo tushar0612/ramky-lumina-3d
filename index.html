@@ -1455,22 +1455,21 @@ const cityMats = [];
     // side to the next floor. Floors 1-12 get walls round the stairwell too (instanced); the open top floor gets the flights + low guard rails.
     {
       const yb = -0.8, NR = 9, rise = FLOOR_H / (2 * NR), run = (80 - -10) / NR, ymid = yb + FLOOR_H / 2;
-      const mk = walls => {
+      const mk = (walls, railsOnly) => {
         const parts = [], put = (u0, u1, v0, v1, y0, y1) => { const g = new THREE.BoxGeometry((v1 - v0) / S, y1 - y0, (u1 - u0) / S); g.translate((v0 + v1) / 2 / S, (y0 + y1) / 2, (u0 + u1) / 2 / S); const n = g.toNonIndexed(); n.deleteAttribute('uv'); parts.push(n); };
-        for (let i = 0; i < NR; i++) {
+        for (let i = 0; !railsOnly && i < NR; i++) {
           const u0 = -10 + i * run, u1 = u0 + run;
           put(u0, u1, -23, 32, yb, yb + (i + 1) * rise);                                   // flight 1 (up) – solid steps
           put(80 - (i + 1) * run, 80 - i * run, -72, -23, ymid - 0.6, ymid + (i + 1) * rise);   // flight 2 (up, back toward the lobby)
         }
-        put(80, 140, -72, 32, ymid - 0.7, ymid);                                           // half landing
-        put(-10, 140, -26, -22, yb, yb + 3.2);                                             // rail between the flights
+        if (!railsOnly) { put(80, 140, -72, 32, ymid - 0.7, ymid); put(-10, 140, -26, -22, yb, yb + 3.2); }   // half landing, rail between the flights
         if (walls) { put(-10, 142, -77, -72, yb, yb + FLOOR_H); put(-10, 142, 32, 37, yb, yb + FLOOR_H); put(140, 145, -77, 37, yb, yb + FLOOR_H); }   // stairwell walls
-        else { put(-10, 140, -75, -73, yb, yb + 3.4); put(-10, 140, 32, 34, yb, yb + 3.4); }
+        else { put(-10, 142, -75, -73, yb, yb + 3.4); put(-10, 142, 32, 34, yb, yb + 3.4); put(140, 142, -75, 34, yb, yb + 3.4); }   // 13th floor: only a guard rail round the open stairwell (nothing above it)
         const geo = mergeGeometries(parts, false);
         geo.rotateY(A); geo.translate(AXX + (-90 + 7.5) / S, 0, AXZ + (-70 + 12.5) / S); return geo;
       };
       const sm = new THREE.MeshStandardMaterial({ color: 0xc9c5bb, roughness: 0.9 });
-      const top = mk(false);
+      const top = mk(false, true);
       for (const q of halves) { const m = new THREE.Mesh(top, sm); m.castShadow = m.receiveShadow = true; q.add(m); }
       const low = mk(true);
       for (const q of halves) mkInst(q, low, sm, ksLow);
