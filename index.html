@@ -969,7 +969,7 @@ function buildFurniture(S, furn, OB) {
   const plant = (x, z) => kz('pottedPlant', [x - 0.45, x + 0.45, z - 0.45, z + 0.45], 'S', () => plant0(x, z), { uni: true, h: 3.3, tint: { wood: M.pot, woodDark: M.pot, plant: M.leaf } });
   const floorLamp = (x, z) => kz('lampRoundFloor', [x - 0.4, x + 0.4, z - 0.4, z + 0.4], 'S', () => floorLamp0(x, z), { uni: true, h: 5.4, tint: { metal: M.lampBase, lamp: M.lampShade } });
   const tableLamp = (x, y, z) => kz('lampRoundTable', [x - 0.3, x + 0.3, z - 0.3, z + 0.3], 'S', () => tableLamp0(x, y, z), { uni: true, h: 1.4, y, tint: { metal: M.lampBase, lamp: M.lampShade } });
-  const tvSet = (x0, x1, z0, z1, y, head, h) => kz('televisionModern', [x0, x1, z0, z1], head, () => box(x0, x1, z0, z1, y, y + 2.6, M.tv, furn), { uni: true, h, y: y - 0.2, tint: { metalDark: M.tv } });
+  const tvSet = (x0, x1, z0, z1, y, head, h) => kz('televisionModern', [x0, x1, z0, z1], head, () => box(x0, x1, z0, z1, y, y + 2.6, M.tv, furn), { uni: true, h, y: y - 0.2, tint: { metalDark: M.tv, metal: M.tv } });
 
   /* ---- Rugs --------------------------------------------------------------- */
   rugPlane(26.2, 31.8, 16.2, 22.0, M.rug);                 // living room
