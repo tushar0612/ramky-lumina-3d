@@ -1464,7 +1464,7 @@ const cityMats = [];
         }
         if (!railsOnly) { put(80, 140, -72, 32, ymid - 0.7, ymid); put(-10, 140, -26, -22, yb, yb + 3.2); }   // half landing, rail between the flights
         if (walls) { put(-10, 142, -77, -72, yb, yb + FLOOR_H); put(-10, 142, 32, 37, yb, yb + FLOOR_H); put(140, 145, -77, 37, yb, yb + FLOOR_H); }   // stairwell walls
-        else { put(-10, 142, -75, -73, yb, yb + 3.4); put(-10, 142, 32, 34, yb, yb + 3.4); put(140, 142, -75, 34, yb, yb + 3.4); }   // 13th floor: only a guard rail round the open stairwell (nothing above it)
+        else { put(-10, 142, -75, -73, yb, yb + 3.4); put(-10, 142, 32, 34, yb, yb + 3.4); put(80, 145, -77, 37, yb - 0.4, yb); put(78, 80, -75, 34, yb, yb + 3.4); }   // 13th floor: only a guard rail round the open stairwell (nothing above it)
         const geo = mergeGeometries(parts, false);
         geo.rotateY(A); geo.translate(AXX + (-90 + 7.5) / S, 0, AXZ + (-70 + 12.5) / S); return geo;
       };
