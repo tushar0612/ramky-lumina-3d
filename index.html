@@ -2029,8 +2029,8 @@ async function ptToggle() {
     if (scene.backgroundBlurriness === undefined) scene.backgroundBlurriness = 0;
     if (!pt.tracer) { pt.tracer = new mod.WebGLPathTracer(renderer); pt.tracer.tiles.set(2, 2); pt.tracer.bounces = 4; }
     bRender.textContent = 'Preparing scene…'; camera.updateMatrixWorld();
-    if (pt.tracer.setSceneAsync) await pt.tracer.setSceneAsync(scene, camera, { onProgress: v => { bRender.textContent = 'Preparing scene… ' + Math.round(v * 100) + '%'; } });
-    else pt.tracer.setScene(scene, camera);
+    await new Promise(r => setTimeout(r, 60));                                            // let the label repaint: building the BVH blocks the page for a few seconds
+    pt.tracer.setScene(scene, camera);
     pt.active = true; pt.lastKey = ptKey();
   } catch (e) { console.warn('path tracer failed', e); pt.active = false; bRender.textContent = 'Path tracer failed on this device'; }
   pt.busy = false;
