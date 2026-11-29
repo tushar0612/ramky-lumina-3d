@@ -1338,7 +1338,7 @@ const cityMats = [];
     for (const [a, b] of [[906, 268], [662, 306], [768, 494]]) furn('#f4f4f1', a, b, a + 17, b + 14, 2.8);
     // build: one merged mesh per material, repeated for the four Type-18 flats
     const mats = [[G.base, new THREE.MeshBasicMaterial({ color: 0xe9e4d8, toneMapped: false })], [G.wall, std(0xefeae0)], [G.wood, std(0xc9a77a, { roughness: 0.6 })], [G.tile, std(0xdadfe3, { roughness: 0.5 })]];
-    for (const col in G.fur) mats.push([G.fur[col], std(col)]);
+    // (no furniture in the neighbouring flats – only F-1304 is furnished)
     for (const [list, m] of mats) {
       if (m.isMeshBasicMaterial) cityMats.push({ m, day: 0xe9e4d8, eve: 0x5d6380, fixed: true });
       const merged = mergeGeometries(list, false);
