@@ -54,7 +54,22 @@
   #arrow::after { content: "N"; position: absolute; left: -5px; top: -44px; font-weight: 700; font-size: 12px; color: #c0392b; }
   #msg { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
     font-size: 15px; color: #52606d; pointer-events: none; }
-  @media (max-width: 760px) { .panel { top: 62px; } #styleBar button { padding: 8px 11px; font-size: 12px; } }
+  html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  button, .panel label { user-select: none; -webkit-user-select: none; }
+  #menuBtn { display: none; position: fixed; left: 14px; top: 62px; z-index: 7; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 999px;
+    border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.94); color: #1f2933; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+  #joy { display: none; position: fixed; left: 22px; bottom: 56px; width: 124px; height: 124px; border-radius: 50%; z-index: 6; touch-action: none;
+    background: rgba(255,255,255,.28); border: 2px solid rgba(255,255,255,.75); box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+  #joy i { position: absolute; left: 42px; top: 42px; width: 40px; height: 40px; border-radius: 50%; background: rgba(31,41,51,.72); pointer-events: none; }
+  body.touch.walking #joy { display: block; }
+  body.touch #bRender, body.touch label:has(#tAO) { display: none; }
+  @media (max-width: 760px) {
+    #menuBtn { display: block; }
+    .panel { top: 104px; max-height: calc(100dvh - 190px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .panel.collapsed { display: none; }
+    #styleBar { gap: 6px; } #styleBar button { padding: 8px 11px; font-size: 12px; }
+    #caption { max-width: 86vw; }
+  }
   @media (max-width: 560px) { .panel { width: auto; right: 14px; } #compass { width: 60px; height: 60px; } }
   @media (prefers-color-scheme: dark) {
     html, body { background: #1c232b; color: #e4e9ee; }
@@ -75,6 +90,8 @@
 <div id="styleName"></div>
 <div id="msg">Loading 3D model… (needs an internet connection to fetch three.js)</div>
 
+<button id="menuBtn">☰ Menu</button>
+<div id="joy"><i></i></div>
 <div class="panel">
   <h1>Ramky Lumina · F-1304</h1>
   <div class="sub">3 BHK Type 19 · SBA 1532 sq ft · walls 9 ft</div>
@@ -182,7 +199,8 @@ if (!window.__layoutOK) console.warn('Layout alignment check failed');
    ====================================================================== */
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-const MAX_DPR = Math.min(window.devicePixelRatio || 1, 1.75);
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+const MAX_DPR = Math.min(window.devicePixelRatio || 1, IS_TOUCH ? 1.25 : 1.75);
 let dpr = MAX_DPR;                                   // lowered automatically if the frame rate drops
 renderer.setPixelRatio(dpr);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -212,7 +230,7 @@ const sun = new THREE.DirectionalLight(0xffe3b8, 3.4);
 sun.position.set(CX - 14.8, 58, CZ - 66.3);   // south-south-east: the sheet's north arrow leans ~30° (see TILT)
 sun.target.position.set(CX, 0, CZ);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 sun.shadow.camera.left = -46; sun.shadow.camera.right = 46;
 sun.shadow.camera.top = 46;   sun.shadow.camera.bottom = -46;
 sun.shadow.camera.near = 5;   sun.shadow.camera.far = 210;
@@ -1433,6 +1451,23 @@ const cityMats = [];
     rblock(halves, 150, -125, 330, 55, A);       // 1.5 m corridor from the top lobby to the right-hand foyers (and its copy: left foyers to the bottom lobby)
     block([cityG, VARS.B, VARS.C, VARS.D], 49.0, 18.2, 59.0, 29.5, ksLow);   // the landing in front of each main door opens into this vestibule, which joins the stair tower and the corridor
     rblock(halves, 0, -252, 190, 90, 0);         // lift lobby / shafts between the two top (and two bottom) Type-18 flats
+    // real dog-leg stair in each stair tower, rising out of the open top floor: flight 1 climbs to a half landing at the far end, flight 2 returns on the other side
+    {
+      const parts = [], put = (u0, u1, v0, v1, y0, y1) => { const g = new THREE.BoxGeometry((v1 - v0) / S, y1 - y0, (u1 - u0) / S); g.translate((v0 + v1) / 2 / S, (y0 + y1) / 2, (u0 + u1) / 2 / S); parts.push(g.toNonIndexed ? g.toNonIndexed() : g); };
+      const yb = -0.8, NR = 9, rise = FLOOR_H / (2 * NR), run = (80 - -10) / NR;           // 9 risers per flight (6.5 in), tread ~0.93 ft
+      for (let i = 0; i < NR; i++) {
+        const u0 = -10 + i * run, u1 = u0 + run;
+        put(u0, u1, -23, 32, yb, yb + (i + 1) * rise);                                       // flight 1 (up), solid steps on the right side of the rail
+        put(80 - (i + 1) * run + 0, 80 - i * run, -72, -23, yb + FLOOR_H / 2 - 0.6, yb + FLOOR_H / 2 + (i + 1) * rise);      // flight 2 (up, back toward the lift lobby), on the left
+      }
+      put(80, 140, -72, 32, yb + FLOOR_H / 2 - 0.7, yb + FLOOR_H / 2);                        // half landing
+      put(-10, 140, -26, -22, yb, yb + 3.2);                                                  // rail wall between the flights
+      put(-10, 140, -75, -73, yb, yb + 3.4); put(-10, 140, 32, 34, yb, yb + 3.4);            // outer guard rails
+      const geo = mergeGeometries(parts.map(g => { g.deleteAttribute('uv'); return g; }), false);
+      geo.rotateY(A); geo.translate(AXX + (-90 + 7.5) / S, 0, AXZ + (-70 + 12.5) / S);
+      const sm = new THREE.MeshStandardMaterial({ color: 0xc9c5bb, roughness: 0.9 });
+      for (const q of halves) { const m = new THREE.Mesh(geo, sm); m.castShadow = m.receiveShadow = true; q.add(m); }
+    }
   }
   // top floor (13th): the lift/stair core is drawn as the builder's floor plan on an open floor (no roof)
   {
@@ -1594,14 +1629,32 @@ window.addEventListener('pointerdown', stopIntro);
 window.addEventListener('wheel', () => { stopIntro(); if (mode === 'tour') endTour(); }, { passive: true });
 controls.addEventListener('start', stopIntro);
 
+document.body.classList.toggle('touch', IS_TOUCH);
+{
+  const panel = document.querySelector('.panel'), mb = $('menuBtn');
+  if (innerWidth <= 760) panel.classList.add('collapsed');
+  const sync = () => { mb.textContent = panel.classList.contains('collapsed') ? '☰ Menu' : '✕ Close'; };
+  mb.onclick = () => { panel.classList.toggle('collapsed'); sync(); }; sync();
+}
+const joyV = { x: 0, y: 0 };
+{
+  const joy = $('joy'), knob = joy.firstElementChild; let jid = null;
+  const move = e => { const r = joy.getBoundingClientRect(); let dx = (e.clientX - r.left - r.width / 2) / (r.width / 2), dy = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+    const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } joyV.x = Math.abs(dx) < 0.12 ? 0 : dx; joyV.y = Math.abs(dy) < 0.12 ? 0 : dy; knob.style.transform = 'translate(' + dx * 34 + 'px,' + dy * 34 + 'px)'; };
+  const end = e => { if (e.pointerId !== jid) return; jid = null; joyV.x = joyV.y = 0; knob.style.transform = ''; };
+  joy.addEventListener('pointerdown', e => { jid = e.pointerId; joy.setPointerCapture(e.pointerId); move(e); e.preventDefault(); });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === jid) move(e); });
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+}
 function updateInside(dt) {
   let f = 0, s = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
+  f -= joyV.y; s += joyV.x;
   if (f || s) {
-    const sp = 5.5 * dt * ((keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 1.8 : 1) / Math.hypot(f, s);
+    const sp = 5.5 * dt * ((keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 1.8 : 1) * Math.min(1, Math.hypot(f, s)) / Math.hypot(f, s);
     const fx = Math.sin(look.yaw), fz = -Math.cos(look.yaw), rx = Math.cos(look.yaw), rz = Math.sin(look.yaw);
     const nx = camera.position.x + (fx * f + rx * s) * sp, nz = camera.position.z + (fz * f + rz * s) * sp;
     const stuck = !canWalk(camera.position.x, camera.position.z);              // e.g. just toggled furniture on under you: let walls still hold, ignore furniture
@@ -2003,6 +2056,7 @@ function tick(now) {
   else if (mode === 'tour') updateTour(now, dt);
   else updateInside(dt);
   updateCompass();
+  document.body.classList.toggle('walking', mode === 'inside');
   if (pt.active) {
     try {
       const k = ptKey(); if (k !== pt.lastKey) { pt.lastKey = k; pt.tracer.updateCamera(); }
@@ -2018,7 +2072,7 @@ const bRender = $('bRender'), PT_LABEL = 'Render photo-style still (slow)';
 function ptKey() { camera.updateMatrixWorld(); return camera.matrixWorld.elements.join(',') + camera.fov + camera.aspect; }
 async function ptToggle() {
   if (pt.busy) return;
-  if (pt.active) { pt.active = false; bRender.textContent = PT_LABEL; return; }
+  if (pt.active) { pt.active = false; scene.environment = pt.env; bRender.textContent = PT_LABEL; return; }
   pt.busy = true; bRender.textContent = 'Loading path tracer…';
   try {
     const mod = await import('three-gpu-pathtracer');
@@ -2029,10 +2083,11 @@ async function ptToggle() {
     if (scene.backgroundBlurriness === undefined) scene.backgroundBlurriness = 0;
     if (!pt.tracer) { pt.tracer = new mod.WebGLPathTracer(renderer); pt.tracer.tiles.set(2, 2); pt.tracer.bounces = 4; }
     bRender.textContent = 'Preparing scene…'; camera.updateMatrixWorld();
+    pt.env = scene.environment; scene.environment = null;                                   // the tracer needs an equirect map; a plain sky colour + the sun is used instead
     await new Promise(r => setTimeout(r, 60));                                            // let the label repaint: building the BVH blocks the page for a few seconds
     pt.tracer.setScene(scene, camera);
     pt.active = true; pt.lastKey = ptKey();
-  } catch (e) { console.warn('path tracer failed', e); pt.active = false; bRender.textContent = 'Path tracer failed on this device'; }
+  } catch (e) { console.warn('path tracer failed', e); pt.active = false; if (pt.env) scene.environment = pt.env; bRender.textContent = 'Path tracer failed on this device'; }
   pt.busy = false;
 }
 bRender.onclick = ptToggle;
